@@ -1,0 +1,9 @@
+﻿@"
+.env
+music/
+navidrome_data/
+chroma_db/
+ollama_models/
+__pycache__/
+*.pyc
+.pytest_cache/

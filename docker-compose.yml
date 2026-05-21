@@ -1,0 +1,67 @@
+version: "3.9"
+
+services:
+
+  navidrome:
+    image: deluan/navidrome:latest
+    container_name: navidrome
+    restart: unless-stopped
+    ports:
+      - "4533:4533"
+    environment:
+      ND_SCANSCHEDULE: "1h"
+      ND_LOGLEVEL: "info"
+      ND_SESSIONTIMEOUT: "24h"
+    volumes:
+      - "./music:/music:ro"
+      - "./navidrome_data:/data"
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4533/ping"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+
+  ollama:
+    image: ollama/ollama:latest
+    container_name: ollama
+    restart: unless-stopped
+    ports:
+      - "11434:11434"
+    volumes:
+      - "./ollama_models:/root/.ollama"
+    # Если есть NVIDIA GPU — раскомментируй:
+    # deploy:
+    #   resources:
+    #     reservations:
+    #       devices:
+    #         - driver: nvidia
+    #           count: all
+    #           capabilities: [gpu]
+
+  ai-service:
+    volumes:
+    - ./chroma_db:/app/chroma_db
+    - ./music:/music:ro
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: ai-music-service
+    restart: unless-stopped
+    ports:
+      - "8000:8000"
+    environment:
+      NAVIDROME_URL: "http://navidrome:4533"
+      NAVIDROME_USER: "${NAVIDROME_USER:-admin}"
+      NAVIDROME_PASSWORD: "${NAVIDROME_PASSWORD:-admin}"
+      LLM_PROVIDER: "ollama"
+      OLLAMA_URL: "http://ollama:11434"
+      OLLAMA_MODEL: "mistral"
+      GENIUS_TOKEN: "${GENIUS_TOKEN}"
+    depends_on:
+      navidrome:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
